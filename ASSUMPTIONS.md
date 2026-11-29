@@ -705,6 +705,67 @@ Points the requirements leave open, and what we decided. Each decision is taken 
   - Reject overlaps at import: a change to map validation that was not requested.
   - Smallest area wins: needs area sizes and a tie rule.
 - Requirement IDs: TRK-04
+
+## Q22 — The route start is snapped to which path?
+- Assumption: to the nearest point on a traversable stretch within the site's `maxSnapDistanceM`; stretches through `restricted` or `hazard` areas are ignored. None in range → `422` with `reason: START_TOO_FAR`.
+- Why: snapping onto a blocked stretch would give a route that cannot be walked.
+- Requirement IDs: NAV-01, NAV-02
+- Status: Accepted
+
+## Q23 — How is the destination snapped, and which error when it is too far?
+- Assumption: the same rule and the same `maxSnapDistanceM` as the start; a destination too far from a walkable stretch gives `422` with `reason: UNREACHABLE` and a detail saying the destination is too far.
+- Why: the contract has two reasons only; a too-far destination is not reachable on foot along the paths.
+- Requirement IDs: NAV-01, API-03
+- Status: Accepted
+
+## Q24 — Are the off-path legs part of the route?
+- Assumption: yes. The line starts at `from` and ends at `to`; the straight legs to and from the snap points count in `distanceM` and in `durationS` at plain `walkingSpeedMps`. They are not checked against blocked areas.
+- Why: the user walks from where they are; each leg is at most `maxSnapDistanceM` long.
+- Requirement IDs: NAV-01, API-03
+- Status: Accepted
+
+## Q124 — What is the request format of `from` and `to`?
+- Assumption: `{ "lat", "lon" }` objects, the same names as position batches; out-of-range values give `400`.
+- Why: one coordinate shape for all inputs.
+- Requirement IDs: API-03, API-05
+- Status: Accepted
+
+## Q125 — What does the map page offer for routes and layers?
+- Assumption: a "Plan a walking route" button in the Map card header and the enlarged map (click start, click destination; the route is drawn with distance and time, a `422` shows its reason) and one show/hide checkbox per legend item, all on at load and not remembered. The perimeter and the live device dots are always shown.
+- Why: the user asked for it; fewer layers make a route easier to read.
+- Requirement IDs: API-06, NAV-01
+- Status: Accepted
+
+## Q46 — Does the occupancy response list empty areas and the perimeter?
+- Assumption: every area of the current map is listed, the perimeter included, with count 0 when empty.
+- Why: the contract is silent; a fixed list lets a client clear a label and reconcile with `OccupancyChanged`.
+- Alternatives rejected:
+  - Only areas with count > 0: a client cannot tell "0" from "unknown".
+- Requirement IDs: EVT-01
+- Status: Accepted
+
+## Q124 — Which devices does the occupancy count skip?
+- Assumption: a device with no map, or whose last point has an `AreaId` not in the current map, is not counted.
+- Why: a count must name an area of the map the client sees; Q28 already gives every point of a mapped site an area.
+- Alternatives rejected:
+  - Count it under the perimeter: it would hide a map replaced after the point was written.
+- Requirement IDs: EVT-01
+- Status: Accepted
+
+## Q125 — What does `OccupancyChanged` carry?
+- Assumption: the full snapshot of the site, `{ areas: [{ areaId, count }] }`, the same as `GET /occupancy`; sent only when it differs from the last one published for the site.
+- Why: a client that missed an event is corrected by the next one, and the payload is the same on the hub and on the endpoint.
+- Alternatives rejected:
+  - Only changed areas: a missed event leaves a wrong count until a full refresh.
+- Requirement IDs: EVT-01, RTM-02
+- Status: Accepted
+
+## Q126 — Who drops a silent device from the count?
+- Assumption: a per-minute site job (`occupancy`) recomputes and publishes when the snapshot changed, so a device older than 5 minutes leaves the count without a new position.
+- Why: the push and `GET /occupancy` agree within a minute (SS-35 plan).
+- Alternatives rejected:
+  - Only on the next position: a site where everyone went silent would show stale counts.
+- Requirement IDs: EVT-01
 - Status: Accepted
 
 ## Q33 — When is an alarm late?

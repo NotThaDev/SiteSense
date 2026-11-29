@@ -37,7 +37,7 @@ public sealed class AreaIntrusionTests : IAsyncLifetime
         SiteSenseContext.Log = new FileAppendLog(_root);
         // Live batches here are on time: the clock sits at the first sample so only a replay is late (Q33).
         SiteSenseContext.Time = new FrozenTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(T0));
-        _p = new PositionProcessor(new NoopPublisher(), new AlarmManager(new NoopPublisher(), NullLogger<AlarmManager>.Instance, Options.Create(new AlarmOptions())), NullLogger<PositionProcessor>.Instance, Options.Create(new TrackingOptions()));
+        _p = new PositionProcessor(new NoopPublisher(), new AlarmManager(new NoopPublisher(), NullLogger<AlarmManager>.Instance, Options.Create(new AlarmOptions())), new OccupancyService(new NoopPublisher(), NullLogger<OccupancyService>.Instance), NullLogger<PositionProcessor>.Instance, Options.Create(new TrackingOptions()));
     }
 
     public async Task InitializeAsync()

@@ -16,7 +16,7 @@ SiteSense is the backend that turns those positions into safety information:
 
 - **Site maps.** Imports a site map (areas, walking paths, assembly points, entrances) as GeoJSON, validates it and builds the walking-path graph.
 - **Position tracking.** Receives position batches from device gateways. It drops duplicates and positions outside the site, reorders late data, filters out implausible jumps and GPS noise, and assigns each device to an area.
-- **Pedestrian routing.** Computes the fastest walking route between two points, avoiding restricted and hazardous areas. In an evacuation it routes to the assembly point that is nearest in walking time.
+- **Pedestrian routing.** `POST /api/v1/sites/{siteId}/routes` with `{ from, to }` returns the fastest walking route as a GeoJSON `LineString` with `distanceM` and `durationS`, avoiding restricted and hazardous areas (A* on the path graph, cached per map version). No route gives `422` with `reason` `START_TOO_FAR` or `UNREACHABLE`. In an evacuation it routes to the assembly point that is nearest in walking time. How the graph and A* work: [`docs/routing.md`](docs/routing.md).
 - **Anomaly detection.** Uses ML.NET time-series models to spot unusual crowding in an area.
 - **Events and alerts.** Tracks area occupancy, raises alerts (e.g. entering a hazardous area) and pushes them in real time.
 - **Isolation and privacy.** Tenants are fully isolated. Devices are pseudonymous, and viewers see only aggregated data.
@@ -104,7 +104,7 @@ Setup runs by default: it creates the site, uploads the map and registers the de
 
 ## Admin UI
 
-A small React UI (sites, map upload and Leaflet map view on OpenStreetMap tiles, devices), a separate `ui` container (nginx) that serves the build and proxies the API, so the browser sees one origin. Log in goes through Keycloak.
+A small React UI (sites, map upload and Leaflet map view on OpenStreetMap tiles, devices), a separate `ui` container (nginx) that serves the build and proxies the API, so the browser sees one origin. Log in goes through Keycloak. The map card has a "Plan a walking route" button (click start and destination; it draws the fastest walking route with distance and time) and a show/hide checkbox per layer; the perimeter and live devices always stay on.
 
 Every role can open the UI; what it shows follows the capabilities from `GET /api/v1/me`, not role names. Admin manages sites, maps and devices; Safety and Viewer get read-only pages. The site map is live over the SignalR hub: area occupancy for all roles, plus device dots and a live alerts list for Safety, with a Live / Reconnecting / Offline chip. Browser origins allowed to open the hub are set in `Auth:UiOrigins`.
 
