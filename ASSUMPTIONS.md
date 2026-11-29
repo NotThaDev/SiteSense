@@ -693,7 +693,7 @@ Points the requirements leave open, and what we decided. Each decision is taken 
 - Requirement IDs: C-7.3h, API-04
 - Status: Accepted
 
-## Q120 — Are `fromMs` and `toMs` required on the track query?
+## Q124 — Are `fromMs` and `toMs` required on the track query?
 - Assumption: both are required. A missing, negative or `fromMs >= toMs` value is a 400. The range is `[fromMs, toMs)`.
 - Why: the track log is read per hour file; an open range would scan every file of the device on each page.
 - Alternatives rejected:
@@ -701,7 +701,7 @@ Points the requirements leave open, and what we decided. Each decision is taken 
 - Requirement IDs: C-7.3h
 - Status: Accepted
 
-## Q121 — Track page size
+## Q125 — Track page size
 - Assumption: `limit` defaults to 1000 and must be 1..5000 (the ingest batch size). Outside that range is a 400.
 - Why: one page stays small for the client; the cap matches the largest batch the API already handles.
 - Alternatives rejected:
