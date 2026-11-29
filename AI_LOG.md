@@ -145,3 +145,9 @@ Significant AI use on SiteSense. Entry format and rules: `.claude/skills/ai-proc
 - Prompt (summary): implement the SS-26 plan (`TrackController`, query and response DTOs, integration tests, `.http` request) without push.
 - AI produced: the controller and DTOs, `TrackTests`, the OpenAPI path check, the `.http` request (Sonnet).
 - Corrected or discarded: none. The cursor-outside-range and `fromMs >= toMs` checks sit in the controller because `[Range]` cannot compare two fields.
+
+## 2026-11-28 — SS-28: Alarm core and AreaIntrusion
+- Goal: one entry point for alarms (`AlarmManager`), an alerts endpoint and page, and the `AreaIntrusion` alarm raised from position processing.
+- Prompt (summary): plan SS-28 with the plan / validate / approve / implement / verify workflow, two stacked PRs (core, then the detector).
+- AI produced: plan, `Alert`, `AlarmManager`, alerts endpoint, Alarms page, shared area projection, `AreaIntrusionDetector`, tests, these records.
+- Corrected or discarded: the detector runs before the device state is saved (an exception keeps the dirty marker) instead of after, so a crash cannot lose an alarm for good.
