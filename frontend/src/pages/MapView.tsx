@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
@@ -6,6 +6,7 @@ import { Maximize2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { ApiError, api, toastError } from '@/api'
+import TrackPanel, { TrackLayer, type TrackPoint } from '@/components/TrackPanel'
 import { useSession } from '@/session'
 import { useSiteEvents, type SiteEvents, type Status } from '@/realtime'
 
@@ -48,8 +49,10 @@ const PULSE_MS = 30_000
 const textEl = (text: string, tag = 'span') => { const e = document.createElement(tag); e.textContent = text; return e }
 
 // Occupancy labels and colours, device dots and alert pulses, drawn straight on the Leaflet layers (updated in place, never re-created per event).
-function LiveLayers({ geo, live, individuals, now }: { geo: RefObject<L.GeoJSON | null>; live: SiteEvents; individuals: boolean; now: number }) {
+function LiveLayers({ geo, live, individuals, now, onSelect }: { geo: RefObject<L.GeoJSON | null>; live: SiteEvents; individuals: boolean; now: number; onSelect: (id: string) => void }) {
   const map = useMap()
+  const select = useRef(onSelect)
+  select.current = onSelect
   const dots = useRef(new Map<string, L.CircleMarker>())
   const dotLayer = useRef(L.layerGroup())
   const pulseLayer = useRef(L.layerGroup())
@@ -88,7 +91,7 @@ function LiveLayers({ geo, live, individuals, now }: { geo: RefObject<L.GeoJSON 
       if (m) m.setLatLng([d.lat, d.lon]).setStyle({ fillOpacity: opacity, opacity })
       else {
         m = L.circleMarker([d.lat, d.lon], { radius: 5, color: '#ffffff', weight: 1, fillColor: '#7c3aed', fillOpacity: opacity, opacity })
-          .bindTooltip(textEl(id)).addTo(dotLayer.current)
+          .bindTooltip(textEl(id)).on('click', () => select.current(id)).addTo(dotLayer.current)
         dots.current.set(id, m)
       }
     })
@@ -138,6 +141,10 @@ function MapCanvas({ data, etag, live, individuals, now }: { data: FeatureCollec
   const occ = useRef(live.occupancy)
   occ.current = live.occupancy
   const [label, chip] = CHIP[live.status]
+  // Only users who see individuals can pick a device, so only they get the track panel.
+  const [selected, setSelected] = useState<string>()
+  const [track, setTrack] = useState<TrackPoint[]>([])
+  const onPoints = useCallback((p: TrackPoint[]) => setTrack(p), [])
   return (
     <div className="relative isolate h-full overflow-hidden rounded-xl border">
       <MapContainer center={[0, 0]} zoom={2} style={{ height: '100%', width: '100%' }}>
@@ -148,11 +155,13 @@ function MapCanvas({ data, etag, live, individuals, now }: { data: FeatureCollec
           pointToLayer={(f, latlng) => L.circleMarker(latlng, style(f as Feature<Geometry, Props>))}
           // Top-left padding keeps an opened popup clear of the zoom control.
           onEachFeature={(f, layer) => layer.bindPopup(() => popup(f as Feature<Geometry, Props>, occ.current.get(String((f.properties as Props).id))), { autoPanPaddingTopLeft: L.point(60, 60) })} />
-        <LiveLayers key={etag} geo={geo} live={live} individuals={individuals} now={now} />
+        <LiveLayers key={etag} geo={geo} live={live} individuals={individuals} now={now} onSelect={setSelected} />
+        {individuals && <TrackLayer points={track} />}
         <FitBounds data={data} />
         <ResizeAfterOpen />
       </MapContainer>
       <span className={`absolute top-2 left-14 rounded-full px-2 py-0.5 text-xs font-medium shadow ${chip}`} style={{ zIndex: 1000 }} role="status">{label}</span>
+      {individuals && selected && <TrackPanel key={selected} deviceId={selected} onPoints={onPoints} />}
       <ul className="absolute bottom-2 left-2 rounded-md border bg-background/90 p-2 text-xs shadow" style={{ zIndex: 1000 }}>
         {LEGEND.map(([label, color]) => (
           <li key={label} className="flex items-center gap-1.5">
