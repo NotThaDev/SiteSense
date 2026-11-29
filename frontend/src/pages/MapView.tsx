@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
@@ -7,6 +7,7 @@ import { Maximize2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { ApiError, api, toastError, type RouteResponse } from '@/api'
+import TrackPanel, { TrackLayer, type TrackPoint } from '@/components/TrackPanel'
 import { useSession } from '@/session'
 import { useSiteEvents, type SiteEvents, type Status } from '@/realtime'
 
@@ -56,8 +57,10 @@ const PULSE_MS = 30_000
 const textEl = (text: string, tag = 'span') => { const e = document.createElement(tag); e.textContent = text; return e }
 
 // Occupancy labels and colours, device dots and alert pulses, drawn straight on the Leaflet layers (updated in place, never re-created per event).
-function LiveLayers({ geo, live, individuals, now }: { geo: RefObject<L.GeoJSON | null>; live: SiteEvents; individuals: boolean; now: number }) {
+function LiveLayers({ geo, live, individuals, now, onSelect }: { geo: RefObject<L.GeoJSON | null>; live: SiteEvents; individuals: boolean; now: number; onSelect: (id: string) => void }) {
   const map = useMap()
+  const select = useRef(onSelect)
+  select.current = onSelect
   const dots = useRef(new Map<string, L.CircleMarker>())
   const dotLayer = useRef(L.layerGroup())
   const pulseLayer = useRef(L.layerGroup())
@@ -96,7 +99,7 @@ function LiveLayers({ geo, live, individuals, now }: { geo: RefObject<L.GeoJSON 
       if (m) m.setLatLng([d.lat, d.lon]).setStyle({ fillOpacity: opacity, opacity })
       else {
         m = L.circleMarker([d.lat, d.lon], { radius: 5, color: '#ffffff', weight: 1, fillColor: '#7c3aed', fillOpacity: opacity, opacity })
-          .bindTooltip(textEl(id)).addTo(dotLayer.current)
+          .bindTooltip(textEl(id)).on('click', () => select.current(id)).addTo(dotLayer.current)
         dots.current.set(id, m)
       }
     })
@@ -156,6 +159,10 @@ function MapCanvas({ data, etag, live, individuals, now, hidden, onToggle, route
   const occ = useRef(live.occupancy)
   occ.current = live.occupancy
   const [label, chip] = CHIP[live.status]
+  // Only users who see individuals can pick a device, so only they get the track panel.
+  const [selected, setSelected] = useState<string>()
+  const [track, setTrack] = useState<TrackPoint[]>([])
+  const onPoints = useCallback((p: TrackPoint[]) => setTrack(p), [])
   const filterKey = [...hidden].sort().join(',')
   const hint = route.mode ? (route.start ? 'Click the destination on the map' : 'Click the start on the map') : undefined
   const latlng = (p: Pt): [number, number] => [p.lat, p.lon]
@@ -170,7 +177,8 @@ function MapCanvas({ data, etag, live, individuals, now, hidden, onToggle, route
           pointToLayer={(f, latlng) => L.circleMarker(latlng, style(f as Feature<Geometry, Props>))}
           // Top-left padding keeps an opened popup clear of the zoom control.
           onEachFeature={(f, layer) => !route.mode && layer.bindPopup(() => popup(f as Feature<Geometry, Props>, occ.current.get(String((f.properties as Props).id))), { autoPanPaddingTopLeft: L.point(60, 60) })} />
-        <LiveLayers key={`live-${etag}-${filterKey}-${route.mode}`} geo={geo} live={live} individuals={individuals} now={now} />
+        <LiveLayers key={`live-${etag}-${filterKey}-${route.mode}`} geo={geo} live={live} individuals={individuals} now={now} onSelect={setSelected} />
+        {individuals && <TrackLayer points={track} />}
         <RouteClicks active={route.mode} onPoint={onRoutePoint} />
         {/* Own pane above the overlay pane (400): a re-created GeoJSON layer must not cover the route. */}
         <Pane name="route" style={{ zIndex: 450 }}>
@@ -185,6 +193,7 @@ function MapCanvas({ data, etag, live, individuals, now, hidden, onToggle, route
         <ResizeAfterOpen />
       </MapContainer>
       <span className={`absolute top-2 left-14 rounded-full px-2 py-0.5 text-xs font-medium shadow ${chip}`} style={{ zIndex: 1000 }} role="status">{label}</span>
+      {individuals && selected && <TrackPanel key={selected} deviceId={selected} onPoints={onPoints} />}
       <div className="absolute top-12 left-14 flex flex-col items-start gap-1" style={{ zIndex: 1000 }}>
         {hint && <span className="rounded bg-background/90 px-2 py-0.5 text-xs shadow" role="status">{hint}</span>}
         {route.result && <span className="rounded bg-background/90 px-2 py-0.5 text-xs font-medium shadow" role="status">{fmtRoute(route.result)}</span>}
