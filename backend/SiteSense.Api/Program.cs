@@ -23,6 +23,7 @@ builder.Services.AddOptions<TrackingOptions>().BindConfiguration(TrackingOptions
 builder.Services.AddSingleton<IValidateOptions<TrackingOptions>, TrackingOptionsValidator>();
 builder.Services.AddSingleton<OccupancyService>();
 builder.Services.AddSingleton<PositionProcessor>();
+builder.Services.AddSingleton<RouteService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<PositionProcessor>());
 // Site jobs: one keyed registration per job name (SS-30, SS-33).
 builder.Services.AddKeyedTransient<ISiteJob, SilentDevicesJob>(SilentDevicesJob.Name);
