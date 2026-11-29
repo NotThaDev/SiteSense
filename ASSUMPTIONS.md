@@ -736,6 +736,30 @@ Points the requirements leave open, and what we decided. Each decision is taken 
 - Requirement IDs: API-06, NAV-01
 - Status: Accepted
 
+## Q37 — Where does the track paging cursor go?
+- Assumption: the response carries an extra `nextCursor` (the `timestampMs` of the last point, as a string, omitted on the last page). The request takes `cursor` and `limit`. Clients treat the cursor as opaque.
+- Why: extra fields are allowed by the contract; timestamps are unique per device, so "after the cursor" never skips or repeats a point. SS-11 can change the encoding later.
+- Alternatives rejected:
+  - Offset paging: unstable when late points arrive.
+  - Wait for the opaque shared cursor (SS-11): not needed for one sorted list.
+- Requirement IDs: C-7.3h, API-04
+- Status: Accepted
+
+## Q124 — Are `fromMs` and `toMs` required on the track query?
+- Assumption: both are required. A missing, negative or `fromMs >= toMs` value is a 400. The range is `[fromMs, toMs)`.
+- Why: the track log is read per hour file; an open range would scan every file of the device on each page.
+- Alternatives rejected:
+  - Optional with `fromMs` 0 and `toMs` max: a full scan per call.
+- Requirement IDs: C-7.3h
+- Status: Accepted
+
+## Q125 — Track page size
+- Assumption: `limit` defaults to 1000 and must be 1..5000 (the ingest batch size). Outside that range is a 400.
+- Why: one page stays small for the client; the cap matches the largest batch the API already handles.
+- Alternatives rejected:
+  - Default 500, max 1000: more round trips for an hour at 1 point/s.
+- Requirement IDs: C-7.3h
+
 ## Q29 — When is a device "silent", and what about a device that left the site?
 - Assumption: a device is silent when its last valid position (last track point) is older than the tenant's `SilentAfterMinutes`. Silence is not evaluated when that last position is within 15 m of a map entrance (`SilentDevicesJob.EntranceRadiusM`): out-of-perimeter positions are discarded, so an exit is never seen and the device would look silent. The alarm time is the last-seen time and its area is the last known area, so the alert id is the same on every run: one alarm per silence episode. When the device transmits again, the Active alert is ended. A device that goes silent again has a new last-seen time, hence a new alarm. The job passes `late = false` (the late rule is SS-29).
 - Why: without the entrance rule every worker who leaves the site raises a false alarm; a stable id gives idempotent retries (JOB-02) with no extra state.
