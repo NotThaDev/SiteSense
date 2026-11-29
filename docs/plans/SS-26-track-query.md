@@ -21,7 +21,9 @@ flowchart LR
 - Query: `fromMs`, `toMs` (Unix ms UTC, range `[fromMs, toMs)`), `limit`, `cursor` (Q37).
 - Only Safety reads it (`CanSeeIndividuals`, decided in `sitesense-security`). Admin and Viewer get 403. A device of another tenant is a 404, identical to an unknown device.
 
-Out of scope: the opaque shared cursor and secondary index (SS-11); a `siteId` filter; the demo client.
+- UI (second implementation PR): on the site map, a Safety user clicks a device dot, picks a time range (default: last hour) and sees its track as a line with points, with "Load more" using `nextCursor`. Viewer and Admin never see the control.
+
+Out of scope: the opaque shared cursor and secondary index (SS-11); a `siteId` filter; the demo client; a separate track table page.
 
 ## Solution
 
@@ -59,6 +61,7 @@ Example response:
 |---|---|---|---|---|
 | 1 | `TrackController` + query and response DTOs, `ProducesResponseType` 200/400/401/403/404 | `backend/SiteSense.Api/Controllers/TrackController.cs`, `backend/SiteSense.Api/Dtos/TrackRequest.cs`, `backend/SiteSense.Api/Dtos/TrackResponse.cs` | Builds, shows in OpenAPI | impl |
 | 2 | Integration tests (list below) and the endpoint in the OpenAPI test | `tests/SiteSense.Tests/Api/TrackTests.cs`, `tests/SiteSense.Tests/Api/OpenApiTests.cs` | `dotnet test` green | impl |
+| 4 | Track UI on the map: device click, from/to inputs, track line, "Load more" | `frontend/src/pages/MapView.tsx`, `frontend/src/api.ts`, a small `TrackPanel` component | `npm run build` and `npm run lint` pass; works in a browser | UI |
 | 3 | Request in `.http`, endpoint in `docs/architecture.md` if it lists endpoints, AI_LOG entry | `backend/SiteSense.Api/SiteSense.Api.http`, `docs/architecture.md`, `AI_LOG.md` | Docs match the endpoint | impl |
 
 ## Risks
@@ -90,4 +93,5 @@ Example response:
 | Date | Change | Why |
 |---|---|---|
 | 2026-11-28 | First draft | Story SS-26 |
+| 2026-11-29 | Added the map UI (step 4, UI PR) | Review: UI changes were missing |
 | 2026-11-28 | Safety only (Admin 403), half-open range, cursor+1 read, missing Plan PR line, tests and OpenAPI step | Sonnet validation |
