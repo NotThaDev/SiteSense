@@ -36,7 +36,7 @@ public sealed class PositionEventsTests : IAsyncLifetime
         SiteSenseContext.Store = _store;
         SiteSenseContext.Log = new FileAppendLog(_root);
         _occupancy = new OccupancyService(_publisher, NullLogger<OccupancyService>.Instance);
-        _p = new PositionProcessor(_publisher, new AlarmManager(_publisher, NullLogger<AlarmManager>.Instance), _occupancy, NullLogger<PositionProcessor>.Instance, Options.Create(new TrackingOptions()));
+        _p = new PositionProcessor(_publisher, new AlarmManager(_publisher, NullLogger<AlarmManager>.Instance, Options.Create(new AlarmOptions())), _occupancy, NullLogger<PositionProcessor>.Instance, Options.Create(new TrackingOptions()));
     }
 
     public async Task InitializeAsync()
